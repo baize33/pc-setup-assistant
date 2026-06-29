@@ -1,0 +1,213 @@
+{
+  "version": 1,
+  "actions": [
+    {
+      "id": "disable-bitlocker",
+      "title": "关闭 BitLocker",
+      "kind": "system",
+      "requiresAdmin": true,
+      "preview": [
+        "manage-bde -status",
+        "manage-bde -off C:"
+      ],
+      "verify": [
+        "manage-bde -status C:"
+      ],
+      "notes": "执行前先确认系统盘盘符。解密需要时间。"
+    },
+    {
+      "id": "disable-defender",
+      "title": "关闭系统防护",
+      "kind": "system",
+      "requiresAdmin": true,
+      "preview": [
+        "Set-MpPreference -DisableRealtimeMonitoring $true"
+      ],
+      "verify": [
+        "Get-MpComputerStatus"
+      ],
+      "notes": "部分 Windows 版本会被篡改防护或策略阻止。"
+    },
+    {
+      "id": "disable-windows-update",
+      "title": "关闭自动更新",
+      "kind": "system",
+      "requiresAdmin": true,
+      "preview": [
+        "Stop-Service wuauserv -Force",
+        "Set-Service wuauserv -StartupType Disabled"
+      ],
+      "verify": [
+        "Get-Service wuauserv"
+      ],
+      "notes": "后续需要提供重新开启按钮。"
+    },
+    {
+      "id": "windows-diagnostic-data",
+      "title": "关闭诊断数据",
+      "kind": "privacy",
+      "requiresAdmin": true,
+      "preview": [
+        "reg add HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection /v AllowTelemetry /t REG_DWORD /d 0 /f"
+      ],
+      "verify": [
+        "reg query HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection /v AllowTelemetry"
+      ],
+      "notes": "普通 Windows 版本可能只能降到最低诊断级别。"
+    },
+    {
+      "id": "telemetry-services",
+      "title": "禁用遥测服务",
+      "kind": "privacy",
+      "requiresAdmin": true,
+      "preview": [
+        "Stop-Service DiagTrack -Force",
+        "Set-Service DiagTrack -StartupType Disabled",
+        "Stop-Service dmwappushservice -Force",
+        "Set-Service dmwappushservice -StartupType Disabled"
+      ],
+      "verify": [
+        "Get-Service DiagTrack,dmwappushservice"
+      ],
+      "notes": "如果服务不存在，记录为已跳过。"
+    },
+    {
+      "id": "ceip-wer",
+      "title": "关闭体验改善和错误报告",
+      "kind": "privacy",
+      "requiresAdmin": true,
+      "preview": [
+        "Set-Service WerSvc -StartupType Disabled",
+        "Stop-Service WerSvc -Force",
+        "Disable-ScheduledTask -TaskPath \\Microsoft\\Windows\\Customer Experience Improvement Program\\ -TaskName Consolidator"
+      ],
+      "verify": [
+        "Get-Service WerSvc",
+        "Get-ScheduledTask -TaskPath \\Microsoft\\Windows\\Customer Experience Improvement Program\\"
+      ],
+      "notes": "不同版本任务名称可能不同，执行层要逐项存在性检测。"
+    },
+    {
+      "id": "device-metadata-find-device",
+      "title": "关闭设备元数据和查找设备",
+      "kind": "privacy",
+      "requiresAdmin": true,
+      "preview": [
+        "reg add HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\Device Metadata /v PreventDeviceMetadataFromNetwork /t REG_DWORD /d 1 /f"
+      ],
+      "verify": [
+        "reg query HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\Device Metadata"
+      ],
+      "notes": "查找我的设备可能还依赖账户和定位设置，第一版只做入口和策略项。"
+    },
+    {
+      "id": "ncsi-active-probe",
+      "title": "关闭联网探测",
+      "kind": "privacy",
+      "requiresAdmin": true,
+      "preview": [
+        "reg add HKLM\\SYSTEM\\CurrentControlSet\\Services\\NlaSvc\\Parameters\\Internet /v EnableActiveProbing /t REG_DWORD /d 0 /f"
+      ],
+      "verify": [
+        "reg query HKLM\\SYSTEM\\CurrentControlSet\\Services\\NlaSvc\\Parameters\\Internet /v EnableActiveProbing"
+      ],
+      "notes": "网络图标可能显示不准。"
+    },
+    {
+      "id": "microsoft-telemetry-firewall",
+      "title": "拦截微软遥测程序",
+      "kind": "privacy",
+      "requiresAdmin": true,
+      "preview": [
+        "New-NetFirewallRule -DisplayName \"Block CompatTelRunner\" -Direction Outbound -Program \"%SystemRoot%\\System32\\CompatTelRunner.exe\" -Action Block",
+        "New-NetFirewallRule -DisplayName \"Block DeviceCensus\" -Direction Outbound -Program \"%SystemRoot%\\System32\\DeviceCensus.exe\" -Action Block"
+      ],
+      "verify": [
+        "Get-NetFirewallRule -DisplayName \"Block CompatTelRunner\",\"Block DeviceCensus\""
+      ],
+      "notes": "只拦截明确程序，不做全 Microsoft 阻断。"
+    },
+    {
+      "id": "microsoft-telemetry-hosts",
+      "title": "屏蔽微软遥测域名",
+      "kind": "privacy",
+      "requiresAdmin": true,
+      "preview": [
+        "Append hosts entries for selected telemetry domains"
+      ],
+      "verify": [
+        "Get-Content C:\\Windows\\System32\\drivers\\etc\\hosts"
+      ],
+      "notes": "域名列表需要单独维护，第一版先做预览。"
+    },
+    {
+      "id": "intel-telemetry",
+      "title": "关闭 Intel 通用遥测",
+      "kind": "privacy",
+      "requiresAdmin": true,
+      "preview": [
+        "Get-Service *Intel*",
+        "Get-ScheduledTask | Where-Object {$_.TaskName -match 'Intel' -or $_.TaskPath -match 'Intel'}"
+      ],
+      "verify": [
+        "Get-Service *Intel*"
+      ],
+      "notes": "Intel 组件随驱动包变化，第一版先检测再匹配。"
+    },
+    {
+      "id": "intel-hosts-firewall",
+      "title": "拦截 Intel 更新和上报",
+      "kind": "privacy",
+      "requiresAdmin": true,
+      "preview": [
+        "Create firewall rules for detected Intel DSA/SUR programs",
+        "Append hosts entries for selected Intel domains"
+      ],
+      "verify": [
+        "Get-NetFirewallRule -DisplayName \"Block Intel*\""
+      ],
+      "notes": "先检测实际安装路径，再创建规则。"
+    },
+    {
+      "id": "intel-wifi-logs",
+      "title": "关闭 Intel Wi-Fi 日志",
+      "kind": "privacy",
+      "requiresAdmin": true,
+      "preview": [
+        "wevtutil el | findstr /i \"Intel WiFi Wireless WLAN\"",
+        "wevtutil sl <channel> /e:false"
+      ],
+      "verify": [
+        "wevtutil gl <channel>"
+      ],
+      "notes": "日志通道名称按实际机器检测。"
+    },
+    {
+      "id": "intel-wifi-pie",
+      "title": "关闭 Intel Wi-Fi 体验计划",
+      "kind": "privacy",
+      "requiresAdmin": true,
+      "preview": [
+        "Search Intel Wi-Fi PIE registry keys and scheduled tasks"
+      ],
+      "verify": [
+        "Export matched Intel Wi-Fi registry/task state"
+      ],
+      "notes": "不同驱动包不一定存在该组件。"
+    },
+    {
+      "id": "intel-wifi-firewall-hosts",
+      "title": "拦截 Intel Wi-Fi 上报",
+      "kind": "privacy",
+      "requiresAdmin": true,
+      "preview": [
+        "Create firewall rules for detected Intel wireless reporting programs",
+        "Append hosts entries for selected Intel wireless domains"
+      ],
+      "verify": [
+        "Get-NetFirewallRule -DisplayName \"Block Intel WiFi*\""
+      ],
+      "notes": "先检测实际进程路径，再拦截。"
+    }
+  ]
+}
